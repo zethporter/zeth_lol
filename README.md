@@ -1,28 +1,44 @@
-# Create T3 App
+# zeth.lol
 
-This is a [T3 Stack](https://create.t3.gg/) project bootstrapped with `create-t3-app`.
+A Bun workspaces monorepo for zeth.lol and its apps.
 
-## What's next? How do I make an app with this?
+| Path            | What it is                                      | Address                       |
+| --------------- | ----------------------------------------------- | ----------------------------- |
+| `apps/landing`  | Landing page that links to each app             | zeth.lol                      |
+| `apps/jeopardy` | The new Jeopardy app                            | jeopardy.zeth.lol             |
+| `packages/ui`   | Shared theme and shadcn-style Base UI components |                               |
+| `legacy`        | The original Next.js app, kept until the rewrite replaces it | zeth.lol (Vercel) |
 
-We try to keep this project as simple as possible, so you can start with just the scaffolding we set up for you, and add additional things later when they become necessary.
+## Develop
 
-If you are not familiar with the different technologies used in this project, please refer to the respective docs. If you still are in the wind, please join our [Discord](https://t3.gg/discord) and ask for help.
+Needs Bun and Node 22.12 or newer.
 
-- [Next.js](https://nextjs.org)
-- [NextAuth.js](https://next-auth.js.org)
-- [Prisma](https://prisma.io)
-- [Tailwind CSS](https://tailwindcss.com)
-- [tRPC](https://trpc.io)
+```sh
+bun install
+bun run dev        # landing on :3000, jeopardy on :3001
+bun run build
+bun run typecheck  # run dev or build once first, to generate the route types
+bun run lint
+```
 
-## Learn More
+`legacy` is not a workspace. It keeps its own lockfile, so run its commands from inside that folder.
 
-To learn more about the [T3 Stack](https://create.t3.gg/), take a look at the following resources:
+## Deploy
 
-- [Documentation](https://create.t3.gg/)
-- [Learn the T3 Stack](https://create.t3.gg/en/faq#what-learning-resources-are-currently-available) — Check out these awesome tutorials
+Each app is its own Cloudflare Worker, configured in its `cloudflare.config.ts`.
 
-You can check out the [create-t3-app GitHub repository](https://github.com/t3-oss/create-t3-app) — your feedback and contributions are welcome!
+```sh
+cd apps/landing    # or apps/jeopardy
+bunx cf auth login
+bun run deploy
+```
 
-## How do I deploy this?
+The Workers have no custom domain yet, so deploying doesn't touch the live site.
+To attach one, add `domains: ["zeth.lol"]` (or `jeopardy.zeth.lol`) to `worker` in
+that app's config once the domain is on Cloudflare.
 
-Follow our deployment guides for [Vercel](https://create.t3.gg/en/deployment/vercel), [Netlify](https://create.t3.gg/en/deployment/netlify) and [Docker](https://create.t3.gg/en/deployment/docker) for more information.
+## Shared UI
+
+The theme lives in `packages/ui/src/styles.css` and uses shadcn's token names.
+Run `bunx shadcn add <component>` from `packages/ui`, then import it as
+`@zeth/ui/components/<component>`.
