@@ -15,7 +15,6 @@
   },
   "dependencies": {
     "@libsql/client": "^0.18.0",
-    "@tanstack/react-form": "^1.33.6",
     "@tanstack/react-router": "^1.172.1",
     "@tanstack/react-start": "^1.170.3",
     "@zeth/ui": "workspace:*",

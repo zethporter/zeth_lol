@@ -1,6 +1,6 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useState } from "react";
-import { FormMessage, required, useAppForm } from "../components/form";
+import { FormMessage, required, useAppForm } from "@zeth/ui/components/form";
 import { GoogleButton } from "../components/google-button";
 import { Page } from "../components/page";
 import { getUser, resolveRedirect } from "../functions";

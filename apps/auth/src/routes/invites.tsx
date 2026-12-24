@@ -6,14 +6,9 @@ import {
 } from "@tanstack/react-router";
 import { Button } from "@zeth/ui/components/button";
 import { useState } from "react";
-import { FormMessage, useAppForm } from "../components/form";
+import { FormMessage, useAppForm } from "@zeth/ui/components/form";
 import { Page } from "../components/page";
-import {
-  createInvite,
-  getUser,
-  listInvites,
-  revokeInvite,
-} from "../functions";
+import { createInvite, getUser, listInvites, revokeInvite } from "../functions";
 
 export const Route = createFileRoute("/invites")({
   beforeLoad: async () => {

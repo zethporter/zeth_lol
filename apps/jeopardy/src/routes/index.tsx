@@ -1,5 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { Button } from "@zeth/ui/components/button";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { Button, buttonVariants } from "@zeth/ui/components/button";
 import { getAccount } from "../functions";
 
 const homeUrl = import.meta.env.DEV
@@ -7,7 +7,7 @@ const homeUrl = import.meta.env.DEV
   : "https://zeth.lol";
 
 export const Route = createFileRoute("/")({
-  loader: () => getAccount(),
+  loader: () => getAccount({ data: "/" }),
   component: Home,
 });
 
@@ -20,15 +20,26 @@ function Home() {
       </h1>
       <p className="max-w-prose text-lg text-muted-foreground">
         {account.name && `Hi, ${account.name}. `}
-        The new version is being built. Boards and games will live here.
+        Build a board now. Hosting a live game is coming next.
       </p>
       <div className="flex flex-wrap gap-3">
-        <Button
-          nativeButton={false}
-          render={
-            <a href={account.url}>{account.name ? "Your account" : "Sign in"}</a>
-          }
-        />
+        {account.name ? (
+          <>
+            <Link to="/boards" className={buttonVariants()}>
+              Your boards
+            </Link>
+            <a
+              href={account.url}
+              className={buttonVariants({ variant: "outline" })}
+            >
+              Your account
+            </a>
+          </>
+        ) : (
+          <a href={account.url} className={buttonVariants()}>
+            Sign in
+          </a>
+        )}
         <Button
           variant="outline"
           nativeButton={false}

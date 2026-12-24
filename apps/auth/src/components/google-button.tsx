@@ -1,7 +1,7 @@
 import { Button } from "@zeth/ui/components/button";
 import { useState } from "react";
 import { authClient } from "../lib/auth-client";
-import { FormMessage } from "./form";
+import { FormMessage } from "@zeth/ui/components/form";
 
 export function GoogleButton({ callbackURL }: { callbackURL: string }) {
   const [failed, setFailed] = useState(false);

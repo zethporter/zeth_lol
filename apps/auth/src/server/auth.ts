@@ -91,9 +91,7 @@ export const createAuth = Effect.fnUntraced(function* (
             // The secret link was sent to this address, so holding it proves the email.
             const token = ctx?.headers?.get(INVITE_HEADER);
             if (ctx?.path === "/sign-up/email") {
-              const invite = token
-                ? await find(invites.byToken(token))
-                : null;
+              const invite = token ? await find(invites.byToken(token)) : null;
               if (invite?.email !== user.email.toLowerCase()) throw refuse();
               return { data: { ...user, emailVerified: true } };
             }

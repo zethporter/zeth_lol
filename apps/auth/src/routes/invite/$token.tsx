@@ -1,11 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import {
-  FormMessage,
-  newPassword,
-  required,
-  useAppForm,
-} from "../../components/form";
+import { FormMessage, required, useAppForm } from "@zeth/ui/components/form";
+import { newPassword } from "../../lib/password";
 import { GoogleButton } from "../../components/google-button";
 import { Page } from "../../components/page";
 import { getInvite } from "../../functions";
@@ -80,10 +76,7 @@ function SignUp({ email }: { email: string }) {
             />
           )}
         </form.AppField>
-        <form.AppField
-          name="password"
-          validators={{ onSubmit: newPassword }}
-        >
+        <form.AppField name="password" validators={{ onSubmit: newPassword }}>
           {(field) => (
             <field.TextField
               label="Password"
