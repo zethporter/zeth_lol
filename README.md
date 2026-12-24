@@ -90,8 +90,25 @@ bun run deploy --secrets-file .env.production
 
 ### Later deploys
 
-Run `bun run deploy` in the app that changed. If it has a new migration, run the
-`db:migrate` line above first.
+Merging to `main` deploys every app, through `.github/workflows/deploy.yml`. It runs
+the checks, then new database migrations, then the deploys. A change to only
+Markdown files deploys nothing. To deploy by hand, run the workflow from the
+repository's Actions tab.
+
+The old code keeps running for a moment after a migration, so add columns and tables
+in one merge and remove what they replace in a later one.
+
+The workflow needs these repository secrets:
+
+| Secret                                                     | What it is                                                   |
+| ---------------------------------------------------------- | ------------------------------------------------------------ |
+| `CLOUDFLARE_API_TOKEN`                                     | A Cloudflare token from the Edit Cloudflare Workers template |
+| `CLOUDFLARE_ACCOUNT_ID`                                    | The Cloudflare account's ID                                  |
+| `AUTH_TURSO_DATABASE_URL`, `AUTH_TURSO_AUTH_TOKEN`         | The auth app's database                                      |
+| `JEOPARDY_TURSO_DATABASE_URL`, `JEOPARDY_TURSO_AUTH_TOKEN` | The Jeopardy app's database                                  |
+
+Every other setting lives on the Workers. To add or change one, deploy that app from
+your computer with `bun run deploy --secrets-file .env.production`.
 
 Checking a password takes more CPU time than the 10 ms Workers Free allows, so
 password logins are likely to fail there. The auth app needs Workers Paid for them,
