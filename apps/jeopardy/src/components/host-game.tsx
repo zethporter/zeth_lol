@@ -7,6 +7,7 @@ import { useState } from "react";
 import { isPoints } from "../lib/board";
 import {
   buzzedTeam,
+  buzzersOpenedAt,
   type HostMessage,
   type HostView,
   isDailyDouble,
@@ -178,7 +179,8 @@ function ClueControls({
   const clue = category?.clues[open.row];
   if (!category || !clue) return null;
   const answered = Object.values(open.results).includes("right");
-  const buzzed = buzzedTeam(open);
+  const buzzed = buzzedTeam(open.buzzers);
+  const waiting = buzzersOpenedAt(open.buzzers) !== null;
   const canBuzz =
     open.phase === "question" &&
     !open.wager &&
@@ -271,11 +273,11 @@ function ClueControls({
       <div className="flex flex-wrap gap-3">
         {canBuzz && (
           <Button
-            disabled={open.buzzers === "open"}
+            disabled={waiting}
             variant={buzzed ? "outline" : "default"}
             onClick={() => send({ _tag: "OpenBuzzers" })}
           >
-            {open.buzzers === "open"
+            {waiting
               ? "Waiting for a buzz…"
               : buzzed
                 ? "Clear the buzz"

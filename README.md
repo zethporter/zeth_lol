@@ -102,8 +102,11 @@ rules are plain functions in `apps/jeopardy/src/lib/game.ts`. Game screens are s
 only what they show, so answers and the Daily Double can't be read from them early.
 
 Phones join at `/games/<id>/play` without an account and get the same view as game
-screens. Buzzing is all they can do. The host opens the buzzers after reading a
-question, and the first buzz to reach the game wins.
+screens. Buzzing is all they can do. On a computer, space and enter buzz too. The
+host opens the buzzers after reading a question, and the player who pressed
+soonest wins. Each device times its own player from when it showed the open
+buzzers, so the game waits 0.3 seconds for slower connections before it picks. A
+device can't claim back more delay than that.
 
 ## Shared UI
 

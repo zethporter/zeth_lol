@@ -5,13 +5,17 @@ import {
   applyBuzz,
   applyCommand,
   Buzz,
+  buzzersOpenedAt,
+  buzzTime,
   CLOSE_NOT_FOUND,
   CLOSE_NOT_HOST,
   HostMessage,
   type HostView,
   InvalidMove,
+  MAX_DELAY,
   newGame,
   type Play,
+  restartBuzzers,
   type ScreenView,
   type ServerMessage,
   screenView,
@@ -33,6 +37,8 @@ const decodeBuzz = Schema.decodeUnknownOption(Schema.fromJsonString(Buzz));
  */
 export class Game extends DurableObject {
   #kv = this.ctx.storage.kv;
+  /** Each team's best time while waiting for slower connections. The timer keeps the game awake. */
+  #buzzes: { openedAt: number; times: Map<string, number> } | null = null;
 
   constructor(ctx: DurableObjectState, env: Cloudflare.Env) {
     super(ctx, env);
@@ -99,12 +105,36 @@ export class Game extends DurableObject {
     );
   }
 
-  /** Messages are handled one at a time, so the first buzz to arrive wins. */
+  /** The first buzz to arrive waits a moment, in case someone pressed sooner on a slower connection. */
   #buzz(data: string) {
     const play = this.#kv.get<Play>("play");
     const buzz = decodeBuzz(data);
     if (!play || Option.isNone(buzz)) return;
-    const next = applyBuzz(play, buzz.value.teamId);
+    const { teamId, openedAt, reaction } = buzz.value;
+    // Too late, or meant for an earlier opening.
+    if (!play.open || buzzersOpenedAt(play.open.buzzers) !== openedAt) return;
+    if (!applyBuzz(play, teamId)) return;
+
+    if (this.#buzzes?.openedAt !== openedAt) {
+      this.#buzzes = { openedAt, times: new Map() };
+      setTimeout(() => this.#pickBuzz(openedAt), MAX_DELAY);
+    }
+    const { times } = this.#buzzes;
+    const time = buzzTime(reaction, Date.now() - openedAt);
+    times.set(teamId, Math.min(time, times.get(teamId) ?? Infinity));
+  }
+
+  #pickBuzz(openedAt: number) {
+    const play = this.#kv.get<Play>("play");
+    const buzzes = this.#buzzes;
+    if (buzzes?.openedAt !== openedAt) return;
+    this.#buzzes = null;
+    // The host may have moved on while this waited.
+    if (!play?.open || buzzersOpenedAt(play.open.buzzers) !== openedAt) return;
+    const next = [...buzzes.times]
+      .sort(([, a], [, b]) => a - b)
+      .map(([teamId]) => applyBuzz(play, teamId))
+      .find((play) => play !== null);
     if (!next) return;
     // Not in the history, so undo takes back the host's last move and not a buzz.
     this.#kv.put("play", next);
@@ -123,7 +153,10 @@ export class Game extends DurableObject {
       if (message._tag === "Undo") {
         const previous = history.pop();
         if (!previous) return;
-        this.#kv.put("play", { ...previous, showJoin: play.showJoin });
+        this.#kv.put("play", {
+          ...restartBuzzers(previous, Date.now()),
+          showJoin: play.showJoin,
+        });
         this.#kv.put("history", history);
       } else {
         const next = yield* applyCommand(board, play, message);

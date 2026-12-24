@@ -3,7 +3,12 @@ import { cn } from "@zeth/ui/lib/utils";
 import { QRCodeSVG } from "qrcode.react";
 import { BoardGrid } from "../../../components/board-grid";
 import { GameStatus, Reconnecting } from "../../../components/game-status";
-import type { Buzzers, ScreenView } from "../../../lib/game";
+import {
+  type Buzzers,
+  buzzedTeam,
+  buzzersOpenedAt,
+  type ScreenView,
+} from "../../../lib/game";
 import { useGame } from "../../../lib/game-connection";
 import { playerLink } from "../../../lib/player-link";
 
@@ -74,9 +79,7 @@ function OpenClue({
 }) {
   const waiting = open.question === null;
   const { buzzers } = open;
-  const buzzed =
-    typeof buzzers === "object" &&
-    teams.find(({ id }) => id === buzzers.teamId);
+  const buzzed = teams.find(({ id }) => id === buzzedTeam(buzzers));
   return (
     <section
       aria-live="polite"
@@ -104,7 +107,7 @@ function OpenClue({
           {open.answer}
         </p>
       )}
-      {(buzzed || buzzers === "open") && (
+      {(buzzed || buzzersOpenedAt(buzzers) !== null) && (
         <p
           className={cn(
             "max-w-full truncate rounded-lg px-[2vw] py-[1vh] text-[clamp(1.1rem,3vw,4rem)] font-extrabold",
@@ -127,7 +130,7 @@ function Scores({
   teams: ScreenView["teams"];
   buzzers: Buzzers | undefined;
 }) {
-  const buzzed = typeof buzzers === "object" ? buzzers.teamId : null;
+  const buzzed = buzzers ? buzzedTeam(buzzers) : null;
   return (
     <ul
       aria-label="Scores"
