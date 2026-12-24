@@ -66,10 +66,7 @@ export class Invites extends Context.Service<
         create: Effect.fn("Invites.create")(function* (address, invitedBy) {
           const email = normalizeEmail(address);
           const members = yield* database.run((db) =>
-            db
-              .select({ id: user.id })
-              .from(user)
-              .where(eq(user.email, email)),
+            db.select({ id: user.id }).from(user).where(eq(user.email, email)),
           );
           if (members.length > 0) return yield* new AlreadyAMember({});
 

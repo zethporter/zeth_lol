@@ -23,11 +23,11 @@ bun run lint
 bun run test
 ```
 
-The auth app needs local settings and a database. With the
-[Turso CLI](https://docs.turso.tech/cli/installation) installed:
+The auth and Jeopardy apps each need local settings and their own database. With the
+[Turso CLI](https://docs.turso.tech/cli/installation) installed, do this in both folders:
 
 ```sh
-cd apps/auth
+cd apps/auth                     # then the same in apps/jeopardy
 cp .dev.vars.example .dev.vars   # then fill it in
 bun run db:dev                   # keep this running
 bun run db:migrate               # in another terminal
@@ -57,10 +57,11 @@ The Workers have no custom domain yet, so they deploy to workers.dev addresses.
 To attach one, add `domains: ["zeth.lol"]` (or `jeopardy.zeth.lol`) to `worker` in
 that app's config once the domain is on Cloudflare.
 
-Before the first deploy of the auth app, create its tables in Turso:
+The auth and Jeopardy apps use separate Turso databases. Before the first deploy
+of each one, create its tables:
 
 ```sh
-cd apps/auth
+cd apps/auth       # or apps/jeopardy
 TURSO_DATABASE_URL=libsql://... TURSO_AUTH_TOKEN=... bun run db:migrate
 ```
 

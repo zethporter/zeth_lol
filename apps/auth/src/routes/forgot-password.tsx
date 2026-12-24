@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { FormMessage, required, useAppForm } from "../components/form";
+import { FormMessage, required, useAppForm } from "@zeth/ui/components/form";
 import { Page } from "../components/page";
 import { authClient } from "../lib/auth-client";
 

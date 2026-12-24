@@ -12,7 +12,10 @@ export const Route = createRootRoute({
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "Account | zeth.lol" },
-      { name: "description", content: "Your account for every app on zeth.lol." },
+      {
+        name: "description",
+        content: "Your account for every app on zeth.lol.",
+      },
     ],
     links: [
       { rel: "stylesheet", href: styles },

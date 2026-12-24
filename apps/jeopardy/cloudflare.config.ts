@@ -16,6 +16,8 @@ export default defineConfig(({ mode }) => {
         APP_URL: bindings.text(
           production ? "https://jeopardy.zeth.lol" : "http://localhost:3001",
         ),
+        TURSO_DATABASE_URL: bindings.secret(),
+        TURSO_AUTH_TOKEN: bindings.secret(),
       },
     },
   };

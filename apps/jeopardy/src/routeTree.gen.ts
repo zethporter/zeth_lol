@@ -10,33 +10,60 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as BoardsRouteRouteImport } from './routes/boards/route'
+import { Route as BoardsIndexRouteImport } from './routes/boards/index'
+import { Route as BoardsIdRouteImport } from './routes/boards/$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BoardsRouteRoute = BoardsRouteRouteImport.update({
+  id: '/boards',
+  path: '/boards',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BoardsIndexRoute = BoardsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => BoardsRouteRoute,
+} as any)
+const BoardsIdRoute = BoardsIdRouteImport.update({
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => BoardsRouteRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/boards': typeof BoardsRouteRouteWithChildren
+  '/boards/$id': typeof BoardsIdRoute
+  '/boards/': typeof BoardsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/boards/$id': typeof BoardsIdRoute
+  '/boards': typeof BoardsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/boards': typeof BoardsRouteRouteWithChildren
+  '/boards/$id': typeof BoardsIdRoute
+  '/boards/': typeof BoardsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths: '/' | '/boards' | '/boards/$id' | '/boards/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to: '/' | '/boards/$id' | '/boards'
+  id: '__root__' | '/' | '/boards' | '/boards/$id' | '/boards/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  BoardsRouteRoute: typeof BoardsRouteRouteWithChildren
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +75,47 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/boards': {
+      id: '/boards'
+      path: '/boards'
+      fullPath: '/boards'
+      preLoaderRoute: typeof BoardsRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/boards/': {
+      id: '/boards/'
+      path: '/'
+      fullPath: '/boards/'
+      preLoaderRoute: typeof BoardsIndexRouteImport
+      parentRoute: typeof BoardsRouteRoute
+    }
+    '/boards/$id': {
+      id: '/boards/$id'
+      path: '/$id'
+      fullPath: '/boards/$id'
+      preLoaderRoute: typeof BoardsIdRouteImport
+      parentRoute: typeof BoardsRouteRoute
+    }
   }
 }
 
+interface BoardsRouteRouteChildren {
+  BoardsIdRoute: typeof BoardsIdRoute
+  BoardsIndexRoute: typeof BoardsIndexRoute
+}
+
+const BoardsRouteRouteChildren: BoardsRouteRouteChildren = {
+  BoardsIdRoute: BoardsIdRoute,
+  BoardsIndexRoute: BoardsIndexRoute,
+}
+
+const BoardsRouteRouteWithChildren = BoardsRouteRoute._addFileChildren(
+  BoardsRouteRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  BoardsRouteRoute: BoardsRouteRouteWithChildren,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
