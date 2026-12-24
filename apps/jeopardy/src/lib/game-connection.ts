@@ -1,6 +1,7 @@
 import { Store, useStore } from "@tanstack/react-store";
 import { useEffect, useState } from "react";
 import {
+  type Buzz,
   CLOSE_NOT_FOUND,
   CLOSE_NOT_HOST,
   type HostMessage,
@@ -12,6 +13,13 @@ import {
 interface Views {
   host: HostView;
   screen: ScreenView;
+  player: ScreenView;
+}
+
+interface Messages {
+  host: HostMessage;
+  screen: never;
+  player: Buzz;
 }
 
 interface Connection<View> {
@@ -23,6 +31,7 @@ interface Connection<View> {
 }
 
 const PING_EVERY = 20_000;
+const WAKE_TIMEOUT = 2_000;
 const MAX_RETRY_DELAY = 10_000;
 
 function openConnection<Role extends keyof Views>(id: string, role: Role) {
@@ -39,20 +48,25 @@ function openConnection<Role extends keyof Views>(id: string, role: Role) {
   let retries = 0;
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
   let pingTimer: ReturnType<typeof setInterval> | undefined;
+  let wakeTimer: ReturnType<typeof setTimeout> | undefined;
+  let answered = true;
 
   const stop = () => {
     stopped = true;
     clearTimeout(retryTimer);
     clearInterval(pingTimer);
+    clearTimeout(wakeTimer);
+    document.removeEventListener("visibilitychange", wake);
     socket?.close();
   };
 
   const connect = () => {
+    clearTimeout(retryTimer);
     const url = new URL(`/api/games/${id}/${role}`, window.location.href);
     url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
     const current = new WebSocket(url);
     socket = current;
-    let answered = true;
+    answered = true;
 
     current.onopen = () => {
       retries = 0;
@@ -75,8 +89,9 @@ function openConnection<Role extends keyof Views>(id: string, role: Role) {
       else patch({ status: "live", view: message.view, refused: null });
     };
     current.onclose = ({ code }) => {
+      // A replaced socket can report its close late.
+      if (stopped || socket !== current) return;
       clearInterval(pingTimer);
-      if (stopped) return;
       if (code === CLOSE_NOT_FOUND) return patch({ status: "not-found" });
       if (code === CLOSE_NOT_HOST) return patch({ status: "not-host" });
       patch({ status: store.state.view ? "reconnecting" : "connecting" });
@@ -84,11 +99,33 @@ function openConnection<Role extends keyof Views>(id: string, role: Role) {
       retryTimer = setTimeout(connect, delay);
     };
   };
+
+  /** A phone that slept can hold a dead socket, so check it as soon as it's back. */
+  const wake = () => {
+    if (document.visibilityState !== "visible") return;
+    if (socket?.readyState === WebSocket.CONNECTING) return;
+    if (socket?.readyState !== WebSocket.OPEN) {
+      if (store.state.status === "reconnecting") connect();
+      return;
+    }
+    const sleeper = socket;
+    answered = false;
+    sleeper.send("ping");
+    clearTimeout(wakeTimer);
+    wakeTimer = setTimeout(() => {
+      if (answered || stopped || socket !== sleeper) return;
+      clearInterval(pingTimer);
+      sleeper.close();
+      patch({ status: "reconnecting" });
+      connect();
+    }, WAKE_TIMEOUT);
+  };
+  document.addEventListener("visibilitychange", wake);
   connect();
 
   return {
     store,
-    send(message: HostMessage) {
+    send(message: Messages[Role]) {
       if (socket?.readyState === WebSocket.OPEN) {
         socket.send(JSON.stringify(message));
       }
@@ -103,7 +140,7 @@ const idle = new Store<Connection<never>>({
   refused: null,
 });
 
-/** The live state of a game, and a way for its host to make moves. */
+/** The live state of a game, and a way to make moves in it. */
 export function useGame<Role extends keyof Views>(id: string, role: Role) {
   const [connection, setConnection] =
     useState<ReturnType<typeof openConnection<Role>>>();
@@ -118,6 +155,6 @@ export function useGame<Role extends keyof Views>(id: string, role: Role) {
   );
   return {
     ...state,
-    send: (message: HostMessage) => connection?.send(message),
+    send: (message: Messages[Role]) => connection?.send(message),
   };
 }

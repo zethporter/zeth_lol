@@ -1,8 +1,10 @@
 import { DurableObject } from "cloudflare:workers";
-import { Effect, Schema } from "effect";
+import { Effect, Option, Schema } from "effect";
 import type { Board } from "../lib/board";
 import {
+  applyBuzz,
   applyCommand,
+  Buzz,
   CLOSE_NOT_FOUND,
   CLOSE_NOT_HOST,
   HostMessage,
@@ -17,14 +19,16 @@ import {
 
 const HISTORY = 50;
 
-type Role = "host" | "screen";
+type Role = "host" | "screen" | "player";
 
 const decodeMessage = Schema.decodeUnknownEffect(
   Schema.fromJsonString(HostMessage),
 );
 
+const decodeBuzz = Schema.decodeUnknownOption(Schema.fromJsonString(Buzz));
+
 /**
- * One running game. Every host and game screen connects here, so they all see
+ * One running game. Every host, game screen and phone connects here, so they all see
  * the same state. Sockets hibernate, so a game waiting for a move costs nothing.
  */
 export class Game extends DurableObject {
@@ -46,11 +50,6 @@ export class Game extends DurableObject {
   }
 
   async destroy() {
-    console.log(
-      "DESTROY",
-      this.ctx.getWebSockets().length,
-      this.ctx.getWebSockets().map((s) => s.readyState),
-    );
     for (const socket of this.ctx.getWebSockets()) {
       // Said out loud too, because a proxy in between can swallow the close.
       this.#send(socket, { type: "deleted" });
@@ -61,8 +60,9 @@ export class Game extends DurableObject {
 
   /** Opens a socket. The Worker sets `user` only for hosts, after checking their login. */
   override async fetch(request: Request) {
-    const user = new URL(request.url).searchParams.get("user");
-    const role: Role = user === null ? "screen" : "host";
+    const params = new URL(request.url).searchParams;
+    const user = params.get("user");
+    const role = params.get("role") as Role;
     const { 0: client, 1: server } = new WebSocketPair();
     const response = new Response(null, { status: 101, webSocket: client });
 
@@ -78,8 +78,10 @@ export class Game extends DurableObject {
   }
 
   override async webSocketMessage(socket: WebSocket, data: string) {
+    const tags = this.ctx.getTags(socket);
+    if (tags.includes("player")) return this.#buzz(data);
     // Game screens only watch.
-    if (!this.ctx.getTags(socket).includes("host")) return;
+    if (!tags.includes("host")) return;
     await Effect.runPromise(
       this.#handle(data).pipe(
         Effect.catch((error) =>
@@ -97,6 +99,18 @@ export class Game extends DurableObject {
     );
   }
 
+  /** Messages are handled one at a time, so the first buzz to arrive wins. */
+  #buzz(data: string) {
+    const play = this.#kv.get<Play>("play");
+    const buzz = decodeBuzz(data);
+    if (!play || Option.isNone(buzz)) return;
+    const next = applyBuzz(play, buzz.value.teamId);
+    if (!next) return;
+    // Not in the history, so undo takes back the host's last move and not a buzz.
+    this.#kv.put("play", next);
+    this.#sendToAll();
+  }
+
   #handle = Effect.fnUntraced(
     { self: this },
     function* (this: Game, data: string) {
@@ -109,17 +123,24 @@ export class Game extends DurableObject {
       if (message._tag === "Undo") {
         const previous = history.pop();
         if (!previous) return;
-        this.#kv.put("play", previous);
+        this.#kv.put("play", { ...previous, showJoin: play.showJoin });
         this.#kv.put("history", history);
       } else {
         const next = yield* applyCommand(board, play, message);
         this.#kv.put("play", next);
-        this.#kv.put("history", [...history, play].slice(-HISTORY));
+        if (message._tag !== "ShowJoin") {
+          this.#kv.put("history", [...history, play].slice(-HISTORY));
+        }
       }
-      this.#sendState(this.ctx.getWebSockets("host"), "host");
-      this.#sendState(this.ctx.getWebSockets("screen"), "screen");
+      this.#sendToAll();
     },
   );
+
+  #sendToAll() {
+    for (const role of ["host", "screen", "player"] as const) {
+      this.#sendState(this.ctx.getWebSockets(role), role);
+    }
+  }
 
   #sendState(sockets: WebSocket[], role: Role) {
     const board = this.#kv.get<Board>("board");

@@ -6,6 +6,7 @@ import { cn } from "@zeth/ui/lib/utils";
 import { useState } from "react";
 import { isPoints } from "../lib/board";
 import {
+  buzzedTeam,
   type HostMessage,
   type HostView,
   isDailyDouble,
@@ -13,6 +14,7 @@ import {
   maxWager,
   type OpenClue,
 } from "../lib/game";
+import { playerLink } from "../lib/player-link";
 import { BoardGrid } from "./board-grid";
 import { Reconnecting } from "./game-status";
 import { TeamEditor } from "./team-editor";
@@ -33,7 +35,6 @@ export function HostGame({
   send: Send;
 }) {
   const [restarting, setRestarting] = useState(false);
-  const [copied, setCopied] = useState(false);
   const { categories } = board.content;
 
   return (
@@ -59,16 +60,18 @@ export function HostGame({
         >
           Open game screen
         </Link>
+        <CopyButton
+          label="Copy screen link"
+          text={() => new URL(`/games/${id}/screen`, window.location.href).href}
+        />
+        <CopyButton label="Copy player link" text={() => playerLink(id)} />
         <Button
           variant="outline"
-          onClick={async () => {
-            const url = new URL(`/games/${id}/screen`, window.location.href);
-            await navigator.clipboard.writeText(url.href);
-            setCopied(true);
-            setTimeout(() => setCopied(false), 2000);
-          }}
+          aria-pressed={play.showJoin}
+          disabled={play.open !== null}
+          onClick={() => send({ _tag: "ShowJoin", show: !play.showJoin })}
         >
-          {copied ? "Copied" : "Copy screen link"}
+          {play.showJoin ? "Hide join code" : "Show join code"}
         </Button>
         <Button
           variant="outline"
@@ -146,6 +149,22 @@ export function HostGame({
   );
 }
 
+function CopyButton({ label, text }: { label: string; text: () => string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <Button
+      variant="outline"
+      onClick={async () => {
+        await navigator.clipboard.writeText(text());
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      }}
+    >
+      {copied ? "Copied" : label}
+    </Button>
+  );
+}
+
 function ClueControls({
   view: { board, play },
   open,
@@ -159,6 +178,11 @@ function ClueControls({
   const clue = category?.clues[open.row];
   if (!category || !clue) return null;
   const answered = Object.values(open.results).includes("right");
+  const buzzed = buzzedTeam(open);
+  const canBuzz =
+    open.phase === "question" &&
+    !open.wager &&
+    play.teams.some((team) => !open.results[team.id]);
   const players = open.wager
     ? play.teams.filter((team) => team.id === open.wager?.teamId)
     : play.teams;
@@ -198,9 +222,18 @@ function ClueControls({
           {players.map((team) => {
             const result = open.results[team.id];
             return (
-              <li key={team.id} className="flex items-center gap-2 py-3">
+              <li
+                key={team.id}
+                className={cn(
+                  "flex items-center gap-2 py-3",
+                  team.id === buzzed && "-mx-3 rounded-md bg-accent px-3",
+                )}
+              >
                 <span className="min-w-0 flex-1 truncate text-lg font-semibold">
                   {team.name}
+                  {team.id === buzzed && (
+                    <span className="text-primary"> buzzed in</span>
+                  )}
                 </span>
                 {result ? (
                   <span className="text-muted-foreground">
@@ -236,6 +269,19 @@ function ClueControls({
       )}
 
       <div className="flex flex-wrap gap-3">
+        {canBuzz && (
+          <Button
+            disabled={open.buzzers === "open"}
+            variant={buzzed ? "outline" : "default"}
+            onClick={() => send({ _tag: "OpenBuzzers" })}
+          >
+            {open.buzzers === "open"
+              ? "Waiting for a buzz…"
+              : buzzed
+                ? "Clear the buzz"
+                : "Open buzzers"}
+          </Button>
+        )}
         {open.phase === "question" && (
           <Button
             variant="outline"

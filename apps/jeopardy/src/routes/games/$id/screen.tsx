@@ -1,8 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { cn } from "@zeth/ui/lib/utils";
+import { QRCodeSVG } from "qrcode.react";
 import { BoardGrid } from "../../../components/board-grid";
 import { GameStatus, Reconnecting } from "../../../components/game-status";
-import type { ScreenView } from "../../../lib/game";
+import type { Buzzers, ScreenView } from "../../../lib/game";
 import { useGame } from "../../../lib/game-connection";
+import { playerLink } from "../../../lib/player-link";
 
 /** For the TV or projector. It needs no login and has nothing to click. */
 export const Route = createFileRoute("/games/$id/screen")({
@@ -18,7 +21,9 @@ function GameScreen() {
       <h1 className="sr-only">{view.title}</h1>
       {status === "reconnecting" && <Reconnecting />}
       {view.open ? (
-        <OpenClue open={view.open} />
+        <OpenClue open={view.open} teams={view.teams} />
+      ) : view.showJoin ? (
+        <JoinCode url={playerLink(id)} />
       ) : (
         <BoardGrid
           categories={view.categories}
@@ -33,7 +38,7 @@ function GameScreen() {
           }}
         />
       )}
-      <Scores teams={view.teams} />
+      <Scores teams={view.teams} buzzers={view.open?.buzzers} />
     </main>
   );
 }
@@ -44,8 +49,34 @@ function textSize(text: string) {
   return "text-[clamp(1.5rem,4.5vw,6rem)]";
 }
 
-function OpenClue({ open }: { open: NonNullable<ScreenView["open"]> }) {
+function JoinCode({ url }: { url: string }) {
+  return (
+    <section className="flex min-h-0 flex-1 flex-col items-center justify-center gap-[4vh] rounded-xl border border-border bg-card p-[3vw] text-center">
+      <h2 className="text-[clamp(1.5rem,4.5vw,6rem)] leading-tight font-extrabold tracking-tight">
+        Scan to join a team
+      </h2>
+      <QRCodeSVG
+        value={url}
+        title="Code to join this game"
+        marginSize={4}
+        className="h-[50vh] w-auto max-w-full rounded-lg"
+      />
+    </section>
+  );
+}
+
+function OpenClue({
+  open,
+  teams,
+}: {
+  open: NonNullable<ScreenView["open"]>;
+  teams: ScreenView["teams"];
+}) {
   const waiting = open.question === null;
+  const { buzzers } = open;
+  const buzzed =
+    typeof buzzers === "object" &&
+    teams.find(({ id }) => id === buzzers.teamId);
   return (
     <section
       aria-live="polite"
@@ -73,11 +104,30 @@ function OpenClue({ open }: { open: NonNullable<ScreenView["open"]> }) {
           {open.answer}
         </p>
       )}
+      {(buzzed || buzzers === "open") && (
+        <p
+          className={cn(
+            "max-w-full truncate rounded-lg px-[2vw] py-[1vh] text-[clamp(1.1rem,3vw,4rem)] font-extrabold",
+            buzzed
+              ? "bg-primary text-primary-foreground"
+              : "border border-ring text-ring",
+          )}
+        >
+          {buzzed ? buzzed.name : "Buzz in!"}
+        </p>
+      )}
     </section>
   );
 }
 
-function Scores({ teams }: { teams: ScreenView["teams"] }) {
+function Scores({
+  teams,
+  buzzers,
+}: {
+  teams: ScreenView["teams"];
+  buzzers: Buzzers | undefined;
+}) {
+  const buzzed = typeof buzzers === "object" ? buzzers.teamId : null;
   return (
     <ul
       aria-label="Scores"
@@ -86,7 +136,10 @@ function Scores({ teams }: { teams: ScreenView["teams"] }) {
       {teams.map((team) => (
         <li
           key={team.id}
-          className="min-w-0 flex-1 basis-24 rounded-md bg-secondary px-3 py-2 text-center"
+          className={cn(
+            "min-w-0 flex-1 basis-24 rounded-md bg-secondary px-3 py-2 text-center",
+            team.id === buzzed && "ring-4 ring-primary",
+          )}
         >
           <span className="block truncate text-[clamp(0.8rem,1.4vw,1.75rem)] font-semibold">
             {team.name}

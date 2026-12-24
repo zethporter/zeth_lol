@@ -5,7 +5,7 @@ import { Effect } from "effect";
 
 export { Game } from "./server/game-object";
 
-const SOCKET = /^\/api\/games\/([\w-]{1,64})\/(host|screen)$/;
+const SOCKET = /^\/api\/games\/([\w-]{1,64})\/(host|screen|player)$/;
 
 /** Passes a live connection to its game, once a host's login is checked. */
 async function connect(request: Request, id: string, role: string) {
@@ -13,6 +13,7 @@ async function connect(request: Request, id: string, role: string) {
     return new Response("Expected a WebSocket", { status: 426 });
   }
   const url = new URL("https://game/");
+  url.searchParams.set("role", role);
   if (role === "host") {
     // Browsers send cookies with sockets opened by other sites, so check who's asking.
     if (request.headers.get("origin") !== env.APP_URL) {

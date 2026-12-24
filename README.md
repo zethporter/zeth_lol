@@ -38,6 +38,10 @@ in `apps/auth/.dev.vars` and restart.
 To try a game, start one from a board on your boards page, then open its game
 screen in a second window.
 
+To buzz in from real phones on the same Wi-Fi, run `bun run dev --phones` instead,
+then scan the join code on the game screen. This opens the Jeopardy app to everyone
+on your network while it runs, so use it on a network you trust.
+
 ### Other commands
 
 ```sh
@@ -96,6 +100,10 @@ Each game runs in its own Durable Object (`apps/jeopardy/src/server/game-object.
 The host's page and every game screen stay connected to it over WebSockets. The
 rules are plain functions in `apps/jeopardy/src/lib/game.ts`. Game screens are sent
 only what they show, so answers and the Daily Double can't be read from them early.
+
+Phones join at `/games/<id>/play` without an account and get the same view as game
+screens. Buzzing is all they can do. The host opens the buzzers after reading a
+question, and the first buzz to reach the game wins.
 
 ## Shared UI
 

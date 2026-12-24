@@ -2,7 +2,9 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import { Effect } from "effect";
 import { type Board, emptyBoard } from "../src/lib/board";
 import {
+  applyBuzz,
   applyCommand,
+  buzzedTeam,
   type Command,
   newGame,
   type Play,
@@ -113,6 +115,67 @@ describe("Daily Double", () => {
   });
 });
 
+describe("buzzers", () => {
+  const buzz = (teamId: string) => {
+    const next = applyBuzz(play, teamId);
+    if (next) play = next;
+    return next !== null;
+  };
+
+  test("the first team to buzz locks out the rest", async () => {
+    expect(buzz(one)).toBe(false);
+    await open(1, 2);
+    expect(buzz(one)).toBe(false);
+    await act({ _tag: "OpenBuzzers" });
+    expect(buzz("not a team")).toBe(false);
+    expect(buzz(two)).toBe(true);
+    expect(buzz(one)).toBe(false);
+    expect(buzzedTeam(play.open!)).toBe(two);
+  });
+
+  test("reopen for the other teams after a wrong answer", async () => {
+    await open(1, 2);
+    await act({ _tag: "OpenBuzzers" });
+    buzz(two);
+    await act(judge(two, false));
+    expect(buzz(two)).toBe(false);
+    expect(buzz(one)).toBe(true);
+    await act(judge(one, false));
+    expect(play.open?.buzzers).toBe("closed");
+    await refused({ _tag: "OpenBuzzers" });
+  });
+
+  test("close after a right answer or when the answer is shown", async () => {
+    await open(1, 2);
+    await act({ _tag: "OpenBuzzers" });
+    buzz(two);
+    await act(judge(two, true));
+    expect(buzz(one)).toBe(false);
+    await act({ _tag: "CloseClue" });
+    await open(1, 3);
+    await act({ _tag: "OpenBuzzers" });
+    await act({ _tag: "ShowAnswer" });
+    expect(buzz(one)).toBe(false);
+  });
+
+  test("can be cleared by the host, and when the buzzed team leaves", async () => {
+    await open(1, 2);
+    await act({ _tag: "OpenBuzzers" });
+    buzz(two);
+    await act({ _tag: "OpenBuzzers" });
+    expect(buzz(two)).toBe(true);
+    await act({ _tag: "RemoveTeam", teamId: two });
+    expect(buzz(one)).toBe(true);
+  });
+
+  test("stay closed on a Daily Double", async () => {
+    await open(0, 0);
+    await refused({ _tag: "OpenBuzzers" });
+    await act({ _tag: "Wager", teamId: one, amount: 5 });
+    await refused({ _tag: "OpenBuzzers" });
+  });
+});
+
 describe("the game screen", () => {
   const seen = () => JSON.stringify(screenView(board, play));
 
@@ -126,6 +189,13 @@ describe("the game screen", () => {
     expect(seen()).not.toMatch(/answer \d/);
     await act({ _tag: "ShowAnswer" });
     expect(seen()).toContain("answer 0.0");
+  });
+
+  test("shows the join code until a clue opens", async () => {
+    await act({ _tag: "ShowJoin", show: true });
+    expect(screenView(board, play).showJoin).toBe(true);
+    await open(1, 2);
+    expect(screenView(board, play).showJoin).toBe(false);
   });
 });
 

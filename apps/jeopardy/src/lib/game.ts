@@ -20,10 +20,14 @@ export interface Team {
  */
 export type Phase = "wager" | "question" | "answer";
 
+/** Closed until the host opens them, then taken by the first team to buzz. */
+export type Buzzers = "closed" | "open" | { readonly teamId: string };
+
 export interface OpenClue extends Cell {
   readonly phase: Phase;
   readonly wager: { readonly teamId: string; readonly amount: number } | null;
   readonly results: Readonly<Record<string, "right" | "wrong">>;
+  readonly buzzers: Buzzers;
 }
 
 /** Everything about a game except its board, which never changes while playing. */
@@ -33,6 +37,8 @@ export interface Play {
   readonly used: readonly (readonly boolean[])[];
   readonly dailyDouble: Cell;
   readonly open: OpenClue | null;
+  /** Whether the game screen shows the code that phones scan to join. */
+  readonly showJoin: boolean;
 }
 
 const TeamName = Schema.String.check(
@@ -51,6 +57,8 @@ export const Command = Schema.Union([
     teamId: Schema.String,
     amount: Schema.Number.check(Schema.makeFilter(isPoints)),
   }),
+  /** Also clears a buzz, so teams can buzz again. */
+  Schema.TaggedStruct("OpenBuzzers", {}),
   Schema.TaggedStruct("ShowAnswer", {}),
   Schema.TaggedStruct("Judge", {
     teamId: Schema.String,
@@ -61,6 +69,7 @@ export const Command = Schema.Union([
   Schema.TaggedStruct("RenameTeam", { teamId: Schema.String, name: TeamName }),
   Schema.TaggedStruct("SetScore", { teamId: Schema.String, score: Score }),
   Schema.TaggedStruct("RemoveTeam", { teamId: Schema.String }),
+  Schema.TaggedStruct("ShowJoin", { show: Schema.Boolean }),
   Schema.TaggedStruct("Restart", {}),
 ]);
 export type Command = typeof Command.Type;
@@ -97,6 +106,7 @@ function freshBoard(board: Board, random: () => number) {
 export function newGame(board: Board, random = Math.random): Play {
   return {
     ...freshBoard(board, random),
+    showJoin: false,
     teams: [
       { id: crypto.randomUUID(), name: "Team 1", score: 0 },
       { id: crypto.randomUUID(), name: "Team 2", score: 0 },
@@ -115,6 +125,26 @@ export function maxWager(board: Board, team: Team) {
 export const isDailyDouble = (play: Play, cell: Cell) =>
   play.dailyDouble.category === cell.category &&
   play.dailyDouble.row === cell.row;
+
+/** The team that buzzed first and is answering now. */
+export const buzzedTeam = (open: OpenClue) =>
+  typeof open.buzzers === "object" ? open.buzzers.teamId : null;
+
+const canStillAnswer = (teams: readonly Team[], results: OpenClue["results"]) =>
+  teams.some((team) => !results[team.id]);
+
+/** A team buzzes in. Returns null when it's too early, too late or not its turn. */
+export function applyBuzz(play: Play, teamId: string): Play | null {
+  const { open } = play;
+  if (
+    open?.buzzers !== "open" ||
+    open.results[teamId] ||
+    !play.teams.some((team) => team.id === teamId)
+  ) {
+    return null;
+  }
+  return { ...play, open: { ...open, buzzers: { teamId } } };
+}
 
 const changeTeam = (
   play: Play,
@@ -149,6 +179,7 @@ export const applyCommand = Effect.fnUntraced(function* (
       }
       return {
         ...play,
+        showJoin: false,
         used: play.used.map((rows, c) =>
           rows.map((used, r) => used || (c === category && r === row)),
         ),
@@ -158,6 +189,7 @@ export const applyCommand = Effect.fnUntraced(function* (
           phase: isDailyDouble(play, command.cell) ? "wager" : "question",
           wager: null,
           results: {},
+          buzzers: "closed",
         },
       };
     }
@@ -179,11 +211,23 @@ export const applyCommand = Effect.fnUntraced(function* (
         },
       };
     }
+    case "OpenBuzzers": {
+      if (open?.phase !== "question" || open.wager) {
+        return yield* refuse("There's no question to buzz in on.");
+      }
+      if (!canStillAnswer(play.teams, open.results)) {
+        return yield* refuse("Every team has answered.");
+      }
+      return { ...play, open: { ...open, buzzers: "open" } };
+    }
     case "ShowAnswer": {
       if (open?.phase !== "question") {
         return yield* refuse("There's no question on the screen.");
       }
-      return { ...play, open: { ...open, phase: "answer" } };
+      return {
+        ...play,
+        open: { ...open, phase: "answer", buzzers: "closed" },
+      };
     }
     case "Judge": {
       if (!open || open.phase === "wager") {
@@ -201,6 +245,12 @@ export const applyCommand = Effect.fnUntraced(function* (
       }
       const points = open.wager?.amount ?? clueAt(board, open)?.points ?? 0;
       const over = command.right || open.wager !== null;
+      const results: OpenClue["results"] = {
+        ...open.results,
+        [team.id]: command.right ? "right" : "wrong",
+      };
+      // A wrong answer lets the other teams buzz again.
+      const reopened = buzzedTeam(open) === team.id ? "open" : open.buzzers;
       return {
         ...changeTeam(play, team.id, (team) => ({
           ...team,
@@ -209,10 +259,9 @@ export const applyCommand = Effect.fnUntraced(function* (
         open: {
           ...open,
           phase: over ? "answer" : open.phase,
-          results: {
-            ...open.results,
-            [team.id]: command.right ? "right" : "wrong",
-          },
+          results,
+          buzzers:
+            over || !canStillAnswer(play.teams, results) ? "closed" : reopened,
         },
       };
     }
@@ -251,11 +300,18 @@ export const applyCommand = Effect.fnUntraced(function* (
       return {
         ...play,
         teams: play.teams.filter(({ id }) => id !== team.id),
+        open:
+          open && buzzedTeam(open) === team.id
+            ? { ...open, buzzers: "open" }
+            : open,
       };
     }
+    case "ShowJoin":
+      return { ...play, showJoin: command.show };
     case "Restart":
       return {
         ...freshBoard(board, random),
+        showJoin: play.showJoin,
         teams: play.teams.map((team) => ({ ...team, score: 0 })),
       };
   }
@@ -268,9 +324,10 @@ export interface HostView {
   readonly canUndo: boolean;
 }
 
-/** What the game screen gets. Anyone with the link can read it, so it holds no spoilers. */
+/** What the game screen and phones get. Anyone with the link can read it, so it holds no spoilers. */
 export interface ScreenView {
   readonly title: string;
+  readonly showJoin: boolean;
   readonly categories: readonly {
     readonly name: string;
     readonly clues: readonly {
@@ -286,6 +343,8 @@ export interface ScreenView {
     readonly team: string | null;
     readonly question: string | null;
     readonly answer: string | null;
+    readonly buzzers: Buzzers;
+    readonly results: OpenClue["results"];
   } | null;
 }
 
@@ -294,6 +353,7 @@ export function screenView(board: Board, play: Play): ScreenView {
   const clue = open ? clueAt(board, open) : undefined;
   return {
     title: board.title,
+    showJoin: play.showJoin,
     categories: board.content.categories.map((category, c) => ({
       name: category.name,
       clues: category.clues.map(({ points }, r) => ({
@@ -313,6 +373,8 @@ export function screenView(board: Board, play: Play): ScreenView {
               null,
             question: open.phase === "wager" ? null : clue.question,
             answer: open.phase === "answer" ? clue.answer : null,
+            buzzers: open.buzzers,
+            results: open.results,
           }
         : null,
   };
@@ -328,6 +390,10 @@ export const HostMessage = Schema.Union([
   Schema.TaggedStruct("Undo", {}),
 ]);
 export type HostMessage = typeof HostMessage.Type;
+
+/** The only thing a phone can do. Phones are anonymous, so each buzz says who it's for. */
+export const Buzz = Schema.TaggedStruct("Buzz", { teamId: Schema.String });
+export type Buzz = typeof Buzz.Type;
 
 /** Why the server closed a connection for good. */
 export const CLOSE_NOT_FOUND = 4404;

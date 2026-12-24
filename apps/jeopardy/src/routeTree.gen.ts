@@ -14,6 +14,7 @@ import { Route as BoardsRouteRouteImport } from './routes/boards/route'
 import { Route as BoardsIndexRouteImport } from './routes/boards/index'
 import { Route as BoardsIdRouteImport } from './routes/boards/$id'
 import { Route as GamesIdIndexRouteImport } from './routes/games/$id/index'
+import { Route as GamesIdPlayRouteImport } from './routes/games/$id/play'
 import { Route as GamesIdScreenRouteImport } from './routes/games/$id/screen'
 
 const IndexRoute = IndexRouteImport.update({
@@ -41,6 +42,11 @@ const GamesIdIndexRoute = GamesIdIndexRouteImport.update({
   path: '/games/$id/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const GamesIdPlayRoute = GamesIdPlayRouteImport.update({
+  id: '/games/$id/play',
+  path: '/games/$id/play',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const GamesIdScreenRoute = GamesIdScreenRouteImport.update({
   id: '/games/$id/screen',
   path: '/games/$id/screen',
@@ -52,6 +58,7 @@ export interface FileRoutesByFullPath {
   '/boards': typeof BoardsRouteRouteWithChildren
   '/boards/$id': typeof BoardsIdRoute
   '/boards/': typeof BoardsIndexRoute
+  '/games/$id/play': typeof GamesIdPlayRoute
   '/games/$id/screen': typeof GamesIdScreenRoute
   '/games/$id/': typeof GamesIdIndexRoute
 }
@@ -59,6 +66,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/boards/$id': typeof BoardsIdRoute
   '/boards': typeof BoardsIndexRoute
+  '/games/$id/play': typeof GamesIdPlayRoute
   '/games/$id/screen': typeof GamesIdScreenRoute
   '/games/$id': typeof GamesIdIndexRoute
 }
@@ -68,6 +76,7 @@ export interface FileRoutesById {
   '/boards': typeof BoardsRouteRouteWithChildren
   '/boards/$id': typeof BoardsIdRoute
   '/boards/': typeof BoardsIndexRoute
+  '/games/$id/play': typeof GamesIdPlayRoute
   '/games/$id/screen': typeof GamesIdScreenRoute
   '/games/$id/': typeof GamesIdIndexRoute
 }
@@ -78,16 +87,24 @@ export interface FileRouteTypes {
     | '/boards'
     | '/boards/$id'
     | '/boards/'
+    | '/games/$id/play'
     | '/games/$id/screen'
     | '/games/$id/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/boards/$id' | '/boards' | '/games/$id/screen' | '/games/$id'
+  to:
+    | '/'
+    | '/boards/$id'
+    | '/boards'
+    | '/games/$id/play'
+    | '/games/$id/screen'
+    | '/games/$id'
   id:
     | '__root__'
     | '/'
     | '/boards'
     | '/boards/$id'
     | '/boards/'
+    | '/games/$id/play'
     | '/games/$id/screen'
     | '/games/$id/'
   fileRoutesById: FileRoutesById
@@ -95,6 +112,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   BoardsRouteRoute: typeof BoardsRouteRouteWithChildren
+  GamesIdPlayRoute: typeof GamesIdPlayRoute
   GamesIdScreenRoute: typeof GamesIdScreenRoute
   GamesIdIndexRoute: typeof GamesIdIndexRoute
 }
@@ -136,6 +154,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GamesIdIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/games/$id/play': {
+      id: '/games/$id/play'
+      path: '/games/$id/play'
+      fullPath: '/games/$id/play'
+      preLoaderRoute: typeof GamesIdPlayRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/games/$id/screen': {
       id: '/games/$id/screen'
       path: '/games/$id/screen'
@@ -163,6 +188,7 @@ const BoardsRouteRouteWithChildren = BoardsRouteRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   BoardsRouteRoute: BoardsRouteRouteWithChildren,
+  GamesIdPlayRoute: GamesIdPlayRoute,
   GamesIdScreenRoute: GamesIdScreenRoute,
   GamesIdIndexRoute: GamesIdIndexRoute,
 }
