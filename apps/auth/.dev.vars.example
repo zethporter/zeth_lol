@@ -1,0 +1,17 @@
+# Copy to .dev.vars for local development. Never commit the copy.
+
+# The one account that can sign in with Google without an invite, and send invites.
+ADMIN_EMAIL=
+
+# Any long random string: openssl rand -base64 32
+BETTER_AUTH_SECRET=
+
+# `bun run db:dev` serves a local database here. No token is needed for it.
+TURSO_DATABASE_URL=http://127.0.0.1:8082
+TURSO_AUTH_TOKEN=
+
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+
+# Leave empty to print emails in the terminal instead of sending them.
+RESEND_API_KEY=

@@ -6,6 +6,8 @@ A Bun workspaces monorepo for zeth.lol and its apps.
 | --------------- | ----------------------------------------------- | ----------------------------- |
 | `apps/landing`  | Landing page that links to each app             | zeth.lol                      |
 | `apps/jeopardy` | The new Jeopardy app                            | jeopardy.zeth.lol             |
+| `apps/auth`     | Login and invites, shared by every app          | auth.zeth.lol                 |
+| `packages/auth` | How an app finds out who is signed in           |                               |
 | `packages/ui`   | Shared theme and shadcn-style Base UI components |                               |
 
 ## Develop
@@ -14,18 +16,39 @@ Needs Bun and Node 22.12 or newer.
 
 ```sh
 bun install
-bun run dev        # landing on :3000, jeopardy on :3001
+bun run dev        # landing on :3000, jeopardy on :3001, auth on :3002
 bun run build
 bun run typecheck  # run dev or build once first, to generate the route types
 bun run lint
+bun run test
 ```
+
+The auth app needs local settings and a database. With the
+[Turso CLI](https://docs.turso.tech/cli/installation) installed:
+
+```sh
+cd apps/auth
+cp .dev.vars.example .dev.vars   # then fill it in
+bun run db:dev                   # keep this running
+bun run db:migrate               # in another terminal
+```
+
+After changing `src/server/db/schema.ts`, run `bun run db:generate` and commit the new migration.
+
+## Accounts
+
+Accounts are invite only. The person whose email is `ADMIN_EMAIL` signs in with
+Google first, without an invite, then invites others from auth.zeth.lol/invites.
+Without a Resend key, the invite page still shows a link to share by hand.
+
+To use the login in another app, see `apps/jeopardy/src/functions.ts`.
 
 ## Deploy
 
 Each app is its own Cloudflare Worker, configured in its `cloudflare.config.ts`.
 
 ```sh
-cd apps/landing    # or apps/jeopardy
+cd apps/landing    # or apps/jeopardy, apps/auth
 bunx cf auth login
 bun run deploy
 ```
@@ -33,6 +56,23 @@ bun run deploy
 The Workers have no custom domain yet, so they deploy to workers.dev addresses.
 To attach one, add `domains: ["zeth.lol"]` (or `jeopardy.zeth.lol`) to `worker` in
 that app's config once the domain is on Cloudflare.
+
+Before the first deploy of the auth app, create its tables in Turso:
+
+```sh
+cd apps/auth
+TURSO_DATABASE_URL=libsql://... TURSO_AUTH_TOKEN=... bun run db:migrate
+```
+
+Then put the live values in a copy of `.dev.vars.example` named `.env.production`,
+which git ignores, and send them with the first deploy:
+
+```sh
+bunx cf deploy --secrets-file .env.production
+```
+
+Checking a password takes more CPU time than the 10 ms Workers Free allows, so
+password logins are likely to fail there. The auth app needs Workers Paid.
 
 ## Shared UI
 

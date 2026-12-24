@@ -12,3 +12,6 @@ dist/
 .dev.vars*
 !.env.example
 !.dev.vars.example
+
+# local Turso database
+local.db*
