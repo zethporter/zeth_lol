@@ -5,10 +5,7 @@
   "packageManager": "bun@1.4.5",
   "workspaces": ["apps/*", "packages/*"],
   "scripts": {
-    "dev": "bun run --filter './apps/*' dev",
-    "dev:landing": "bun run --filter @zeth/landing dev",
-    "dev:jeopardy": "bun run --filter @zeth/jeopardy dev",
-    "dev:auth": "bun run --filter @zeth/auth-app dev",
+    "dev": "bun packages/local-dev/src/dev.ts",
     "build": "bun run --filter './apps/*' build",
     "typecheck": "bun run --filter '*' typecheck",
     "test": "bun run --filter '*' test",

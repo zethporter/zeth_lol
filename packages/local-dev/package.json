@@ -1,0 +1,17 @@
+{
+  "name": "@zeth/local-dev",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "better-auth": "^1.7.32",
+    "drizzle-orm": "^0.45.4"
+  },
+  "devDependencies": {
+    "@libsql/client": "^0.18.0",
+    "@types/bun": "^1.3.0"
+  }
+}

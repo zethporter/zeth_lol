@@ -92,6 +92,17 @@
         "@types/bun": "^1.3.0",
       },
     },
+    "packages/local-dev": {
+      "name": "@zeth/local-dev",
+      "dependencies": {
+        "better-auth": "^1.7.32",
+        "drizzle-orm": "^0.45.4",
+      },
+      "devDependencies": {
+        "@libsql/client": "^0.18.0",
+        "@types/bun": "^1.3.0",
+      },
+    },
     "packages/ui": {
       "name": "@zeth/ui",
       "dependencies": {
@@ -598,6 +609,8 @@
     "@zeth/jeopardy": ["@zeth/jeopardy@workspace:apps/jeopardy"],
 
     "@zeth/landing": ["@zeth/landing@workspace:apps/landing"],
+
+    "@zeth/local-dev": ["@zeth/local-dev@workspace:packages/local-dev"],
 
     "@zeth/ui": ["@zeth/ui@workspace:packages/ui"],
 
