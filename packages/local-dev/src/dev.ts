@@ -1,7 +1,9 @@
 /**
  * `bun run dev`: runs every app on this computer, with local databases.
  * It needs no accounts and never touches Turso, Google or Resend.
+ * `--phones` also opens Jeopardy to the local network, so phones can join a game.
  */
+import { networkInterfaces } from "node:os";
 import { join } from "node:path";
 import { serveDatabase } from "./database-server";
 import {
@@ -63,8 +65,25 @@ console.log(`
   Emails are printed here. The databases are in .local, so delete it to start over.
 `);
 
+const env: Record<string, string | undefined> = { ...process.env };
+if (process.argv.includes("--phones")) {
+  const address = Object.values(networkInterfaces())
+    .flat()
+    .find((net) => net?.family === "IPv4" && !net.internal)?.address;
+  if (!address) {
+    console.error("This computer isn't on a network that phones could join.");
+    process.exit(1);
+  }
+  env.JEOPARDY_DEV_HOST = "0.0.0.0";
+  env.VITE_PLAYER_ORIGIN = `http://${address}:3001`;
+  console.log(`  Phones on your network join games at ${env.VITE_PLAYER_ORIGIN}
+  Keep using localhost on this computer.
+`);
+}
+
 const apps = Bun.spawn(["bun", "run", "--filter", "./apps/*", "dev"], {
   cwd: root,
+  env,
   stdio: ["inherit", "inherit", "inherit"],
 });
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
