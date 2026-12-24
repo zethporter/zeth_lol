@@ -8,8 +8,10 @@
     "dev": "bun run --filter './apps/*' dev",
     "dev:landing": "bun run --filter @zeth/landing dev",
     "dev:jeopardy": "bun run --filter @zeth/jeopardy dev",
+    "dev:auth": "bun run --filter @zeth/auth-app dev",
     "build": "bun run --filter './apps/*' build",
     "typecheck": "bun run --filter '*' typecheck",
+    "test": "bun run --filter '*' test",
     "lint": "oxlint apps packages"
   },
   "devDependencies": {
