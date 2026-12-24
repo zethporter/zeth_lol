@@ -20,7 +20,8 @@ function Home() {
       </h1>
       <p className="max-w-prose text-lg text-muted-foreground">
         {account.name && `Hi, ${account.name}. `}
-        Build a board now. Hosting a live game is coming next.
+        Build a board, then host the game from one screen and show it on
+        another.
       </p>
       <div className="flex flex-wrap gap-3">
         {account.name ? (

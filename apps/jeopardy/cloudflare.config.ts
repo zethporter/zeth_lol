@@ -1,4 +1,5 @@
-import { bindings, defineConfig } from "cf/config";
+import { bindings, defineConfig, exports } from "cf/config";
+import * as entrypoint from "./src/worker" with { type: "cf-worker" };
 
 export default defineConfig(({ mode }) => {
   const production = mode === "production";
@@ -7,8 +8,9 @@ export default defineConfig(({ mode }) => {
       name: "zeth-jeopardy",
       compatibilityDate: "2026-12-01",
       compatibilityFlags: ["nodejs_compat"],
-      entrypoint: "@tanstack/react-start/server-entry",
+      entrypoint,
       observability: { enabled: true },
+      exports: { Game: exports.durableObject({ storage: "sqlite" }) },
       env: {
         AUTH_URL: bindings.text(
           production ? "https://auth.zeth.lol" : "http://localhost:3002",

@@ -14,3 +14,15 @@ export const board = sqliteTable(
   },
   (table) => [index("board_owner_idx").on(table.ownerId, table.updatedAt)],
 );
+
+/** A started game, so its host can find it again. The game itself lives in its Durable Object. */
+export const game = sqliteTable(
+  "game",
+  {
+    id: text("id").primaryKey(),
+    ownerId: text("owner_id").notNull(),
+    title: text("title").notNull(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (table) => [index("game_owner_idx").on(table.ownerId, table.createdAt)],
+);

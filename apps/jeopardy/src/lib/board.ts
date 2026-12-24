@@ -60,9 +60,11 @@ export function emptyBoard(title = "Untitled board", basePoints = 100): Board {
 
 type Category = BoardContent["categories"][number];
 
+export const isFinished = (clue: Category["clues"][number]) =>
+  clue.question.trim() !== "" && clue.answer.trim() !== "";
+
 export const countFinished = (category: Category) =>
-  category.clues.filter((clue) => clue.question.trim() && clue.answer.trim())
-    .length;
+  category.clues.filter(isFinished).length;
 
 export const countClues = (content: BoardContent) =>
   content.categories.reduce(

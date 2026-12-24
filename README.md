@@ -35,6 +35,9 @@ The first run creates two databases in `.local` and each app's settings in
 Google login needs a Google OAuth client. To try it locally, put its ID and secret
 in `apps/auth/.dev.vars` and restart.
 
+To try a game, start one from a board on your boards page, then open its game
+screen in a second window.
+
 ### Other commands
 
 ```sh
@@ -86,6 +89,13 @@ bunx cf deploy --secrets-file .env.production
 
 Checking a password takes more CPU time than the 10 ms Workers Free allows, so
 password logins are likely to fail there. The auth app needs Workers Paid.
+
+## How a live game works
+
+Each game runs in its own Durable Object (`apps/jeopardy/src/server/game-object.ts`).
+The host's page and every game screen stay connected to it over WebSockets. The
+rules are plain functions in `apps/jeopardy/src/lib/game.ts`. Game screens are sent
+only what they show, so answers and the Daily Double can't be read from them early.
 
 ## Shared UI
 
