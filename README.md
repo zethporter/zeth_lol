@@ -2,38 +2,50 @@
 
 A Bun workspaces monorepo for zeth.lol and its apps.
 
-| Path            | What it is                                      | Address                       |
-| --------------- | ----------------------------------------------- | ----------------------------- |
-| `apps/landing`  | Landing page that links to each app             | zeth.lol                      |
-| `apps/jeopardy` | The new Jeopardy app                            | jeopardy.zeth.lol             |
-| `apps/auth`     | Login and invites, shared by every app          | auth.zeth.lol                 |
-| `packages/auth` | How an app finds out who is signed in           |                               |
-| `packages/ui`   | Shared theme and shadcn-style Base UI components |                               |
+| Path                 | What it is                                       | Address           |
+| -------------------- | ------------------------------------------------ | ----------------- |
+| `apps/landing`       | Landing page that links to each app              | zeth.lol          |
+| `apps/jeopardy`      | The new Jeopardy app                             | jeopardy.zeth.lol |
+| `apps/auth`          | Login and invites, shared by every app           | auth.zeth.lol     |
+| `packages/auth`      | How an app finds out who is signed in            |                   |
+| `packages/local-dev` | Local databases and setup for `bun run dev`      |                   |
+| `packages/ui`        | Shared theme and shadcn-style Base UI components |                   |
 
-## Develop
+## Run it on your computer
 
-Needs Bun and Node 22.12 or newer.
+Needs [Bun](https://bun.sh) and Node 22.12 or newer. No accounts are needed.
 
 ```sh
 bun install
-bun run dev        # landing on :3000, jeopardy on :3001, auth on :3002
+bun run dev
+```
+
+| App          | Address               |
+| ------------ | --------------------- |
+| Landing page | http://localhost:3000 |
+| Jeopardy     | http://localhost:3001 |
+| Login        | http://localhost:3002 |
+
+Sign in with username `dev` and password `devpassword`. That account is an admin,
+so it can also try out invites. Emails are printed in the terminal instead of sent.
+
+The first run creates two databases in `.local` and each app's settings in
+`.dev.vars`. Git ignores both. Delete `.local` to start over with empty databases.
+
+Google login needs a Google OAuth client. To try it locally, put its ID and secret
+in `apps/auth/.dev.vars` and restart.
+
+### Other commands
+
+```sh
 bun run build
 bun run typecheck  # run dev or build once first, to generate the route types
 bun run lint
 bun run test
 ```
 
-The auth and Jeopardy apps each need local settings and their own database. With the
-[Turso CLI](https://docs.turso.tech/cli/installation) installed, do this in both folders:
-
-```sh
-cd apps/auth                     # then the same in apps/jeopardy
-cp .dev.vars.example .dev.vars   # then fill it in
-bun run db:dev                   # keep this running
-bun run db:migrate               # in another terminal
-```
-
-After changing `src/server/db/schema.ts`, run `bun run db:generate` and commit the new migration.
+After changing an app's `src/server/db/schema.ts`, run `bun run db:generate` in
+that app and commit the new migration. `bun run dev` applies it to your local database.
 
 ## Accounts
 

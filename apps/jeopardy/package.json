@@ -9,7 +9,6 @@
     "typecheck": "tsc",
     "deploy": "cf deploy",
     "test": "bun test",
-    "db:dev": "turso dev --db-file local.db --port 8083",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate"
   },
