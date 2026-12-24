@@ -65,34 +65,37 @@ To use the login in another app, see `apps/jeopardy/src/functions.ts`.
 ## Deploy
 
 Each app is its own Cloudflare Worker, configured in its `cloudflare.config.ts`.
+The first deploy attaches its address, so `zeth.lol` must be active on the
+Cloudflare account, with no other DNS record for `zeth.lol`, `auth` or `jeopardy`.
+
+Sign in once with `cd apps/landing && bunx cf auth login`.
+
+### First deploy
+
+The landing page needs no settings:
 
 ```sh
-cd apps/landing    # or apps/jeopardy, apps/auth
-bunx cf auth login
+cd apps/landing
 bun run deploy
 ```
 
-The Workers have no custom domain yet, so they deploy to workers.dev addresses.
-To attach one, add `domains: ["zeth.lol"]` (or `jeopardy.zeth.lol`) to `worker` in
-that app's config once the domain is on Cloudflare.
-
-The auth and Jeopardy apps use separate Turso databases. Before the first deploy
-of each one, create its tables:
+The auth and Jeopardy apps each need their own Turso database. Deploy auth first,
+because Jeopardy asks it who is signed in. In `apps/auth`, then in `apps/jeopardy`:
 
 ```sh
-cd apps/auth       # or apps/jeopardy
-TURSO_DATABASE_URL=libsql://... TURSO_AUTH_TOKEN=... bun run db:migrate
+cp .dev.vars.example .env.production   # then fill it in, keeping every line. Git ignores it.
+bun --env-file=.env.production run db:migrate
+bun run deploy --secrets-file .env.production
 ```
 
-Then put the live values in a copy of `.dev.vars.example` named `.env.production`,
-which git ignores, and send them with the first deploy:
+### Later deploys
 
-```sh
-bunx cf deploy --secrets-file .env.production
-```
+Run `bun run deploy` in the app that changed. If it has a new migration, run the
+`db:migrate` line above first.
 
 Checking a password takes more CPU time than the 10 ms Workers Free allows, so
-password logins are likely to fail there. The auth app needs Workers Paid.
+password logins are likely to fail there. The auth app needs Workers Paid for them,
+and one more deploy after upgrading. Google login works on Workers Free.
 
 ## How a live game works
 

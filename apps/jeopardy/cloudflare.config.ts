@@ -6,6 +6,7 @@ export default defineConfig(({ mode }) => {
   return {
     worker: {
       name: "zeth-jeopardy",
+      domains: production ? ["jeopardy.zeth.lol"] : [],
       compatibilityDate: "2026-12-01",
       compatibilityFlags: ["nodejs_compat"],
       entrypoint,
