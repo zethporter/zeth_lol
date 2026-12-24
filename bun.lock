@@ -43,6 +43,7 @@
         "@tanstack/react-router": "^1.172.1",
         "@tanstack/react-router-ssr-query": "^1.167.4",
         "@tanstack/react-start": "^1.170.3",
+        "@tanstack/react-store": "^0.11.4",
         "@zeth/auth": "workspace:*",
         "@zeth/ui": "workspace:*",
         "drizzle-orm": "^0.45.4",

@@ -1,17 +1,10 @@
 import { and, desc, eq } from "drizzle-orm";
-import type { LibSQLDatabase } from "drizzle-orm/libsql";
 import { Context, Effect, Layer, Schema } from "effect";
 import type { Board } from "../lib/board";
-import type * as schema from "./db/schema";
+import { type DatabaseError, type Db, runQuery } from "./db/database";
 import { board } from "./db/schema";
 
-export type Db = LibSQLDatabase<typeof schema>;
 export type SavedBoard = typeof board.$inferSelect;
-
-export class DatabaseError extends Schema.TaggedError<DatabaseError>()(
-  "DatabaseError",
-  { cause: Schema.Defect() },
-) {}
 
 /** Also used for someone else's board, so its existence isn't given away. */
 export class BoardNotFound extends Schema.TaggedError<BoardNotFound>()(
@@ -40,11 +33,6 @@ export class Boards extends Context.Service<
   }
 >()("jeopardy/Boards") {
   static layer(db: Db) {
-    const run = <A>(query: () => Promise<A>) =>
-      Effect.tryPromise({
-        try: query,
-        catch: (cause) => new DatabaseError({ cause }),
-      });
     const owned = (ownerId: string, id: string) =>
       and(eq(board.id, id), eq(board.ownerId, ownerId));
     const firstOrFail = (rows: SavedBoard[]) =>
@@ -54,7 +42,7 @@ export class Boards extends Context.Service<
       Boards,
       Boards.of({
         list: (ownerId) =>
-          run(() =>
+          runQuery(() =>
             db
               .select()
               .from(board)
@@ -62,9 +50,9 @@ export class Boards extends Context.Service<
               .orderBy(desc(board.updatedAt)),
           ),
         get: (ownerId, id) =>
-          run(() => db.select().from(board).where(owned(ownerId, id))).pipe(
-            Effect.flatMap(firstOrFail),
-          ),
+          runQuery(() =>
+            db.select().from(board).where(owned(ownerId, id)),
+          ).pipe(Effect.flatMap(firstOrFail)),
         create: Effect.fn("Boards.create")(function* (ownerId, input) {
           const now = new Date();
           const row = {
@@ -75,11 +63,11 @@ export class Boards extends Context.Service<
             createdAt: now,
             updatedAt: now,
           };
-          yield* run(() => db.insert(board).values(row));
+          yield* runQuery(() => db.insert(board).values(row));
           return row;
         }),
         update: (ownerId, id, input) =>
-          run(() =>
+          runQuery(() =>
             db
               .update(board)
               .set({
@@ -91,7 +79,7 @@ export class Boards extends Context.Service<
               .returning(),
           ).pipe(Effect.flatMap(firstOrFail)),
         remove: (ownerId, id) =>
-          run(() => db.delete(board).where(owned(ownerId, id))).pipe(
+          runQuery(() => db.delete(board).where(owned(ownerId, id))).pipe(
             Effect.asVoid,
           ),
       }),

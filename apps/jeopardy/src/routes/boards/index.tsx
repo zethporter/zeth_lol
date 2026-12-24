@@ -8,12 +8,21 @@ import { ConfirmDialog } from "@zeth/ui/components/alert-dialog";
 import { Button } from "@zeth/ui/components/button";
 import { FormMessage } from "@zeth/ui/components/form";
 import { useRef, useState } from "react";
-import { createBoard, deleteBoard } from "../../functions";
+import {
+  createBoard,
+  deleteBoard,
+  deleteGame,
+  startGame,
+} from "../../functions";
 import { CATEGORIES, CLUES, emptyBoard, importGame } from "../../lib/board";
-import { boardQuery, boardsQuery } from "../../queries";
+import { boardQuery, boardsQuery, gamesQuery } from "../../queries";
 
 export const Route = createFileRoute("/boards/")({
-  loader: ({ context }) => context.queryClient.ensureQueryData(boardsQuery),
+  loader: ({ context: { queryClient } }) =>
+    Promise.all([
+      queryClient.ensureQueryData(boardsQuery),
+      queryClient.ensureQueryData(gamesQuery),
+    ]),
   component: YourBoards,
 });
 
@@ -25,6 +34,7 @@ const dateFormat = new Intl.DateTimeFormat("en", {
 
 function YourBoards() {
   const { data: boards } = useSuspenseQuery(boardsQuery);
+  const { data: games } = useSuspenseQuery(gamesQuery);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const fileInput = useRef<HTMLInputElement>(null);
@@ -45,6 +55,21 @@ function YourBoards() {
       queryClient.invalidateQueries({ queryKey: boardsQuery.queryKey }),
     onSettled: () => setDeleting(undefined),
   });
+
+  const start = useMutation({
+    mutationFn: startGame,
+    onSuccess: async (id) => {
+      queryClient.invalidateQueries({ queryKey: gamesQuery.queryKey });
+      await navigate({ to: "/games/$id", params: { id } });
+    },
+  });
+  const removeGame = useMutation({
+    mutationFn: deleteGame,
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: gamesQuery.queryKey }),
+    onSettled: () => setEnding(undefined),
+  });
+  const [ending, setEnding] = useState<{ id: string; title: string }>();
 
   const importFile = async (file: File) => {
     setFileError("");
@@ -102,6 +127,12 @@ function YourBoards() {
         {remove.isError && (
           <FormMessage>The board wasn't deleted. Try again.</FormMessage>
         )}
+        {start.isError && (
+          <FormMessage>The game didn't start. Try again.</FormMessage>
+        )}
+        {removeGame.isError && (
+          <FormMessage>The game wasn't deleted. Try again.</FormMessage>
+        )}
       </header>
 
       {boards.length === 0 ? (
@@ -130,6 +161,15 @@ function YourBoards() {
                 </span>
               </Link>
               <Button
+                size="sm"
+                variant="outline"
+                aria-label={`Start a game with ${board.title}`}
+                disabled={board.clues === 0 || start.isPending}
+                onClick={() => start.mutate({ data: board.id })}
+              >
+                Start game
+              </Button>
+              <Button
                 variant="ghost"
                 size="sm"
                 aria-label={`Delete ${board.title}`}
@@ -142,6 +182,44 @@ function YourBoards() {
         </ul>
       )}
 
+      {games.length > 0 && (
+        <section className="flex flex-col gap-3">
+          <h2 className="text-2xl font-bold">Your games</h2>
+          <ul className="flex flex-col divide-y divide-border">
+            {games.map((game) => (
+              <li key={game.id} className="flex items-center gap-3 py-3">
+                <Link
+                  to="/games/$id"
+                  params={{ id: game.id }}
+                  className="min-w-0 flex-1 truncate font-semibold underline"
+                >
+                  {game.title}
+                </Link>
+                <span className="text-sm text-muted-foreground">
+                  Started {dateFormat.format(game.createdAt)}
+                </span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label={`Delete the game ${game.title}`}
+                  onClick={() => setEnding(game)}
+                >
+                  Delete
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <ConfirmDialog
+        open={!!ending}
+        onOpenChange={(open) => !open && setEnding(undefined)}
+        title={`Delete the game ${ending?.title}?`}
+        description="Its scores will be gone, and any open game screen will stop. The board stays."
+        confirmLabel="Delete game"
+        onConfirm={() => ending && removeGame.mutate({ data: ending.id })}
+      />
       <ConfirmDialog
         open={!!deleting}
         onOpenChange={(open) => !open && setDeleting(undefined)}

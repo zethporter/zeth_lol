@@ -1,5 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
-import { getBoard, listBoards } from "./functions";
+import { getBoard, listBoards, listGames } from "./functions";
 
 export const boardsQuery = queryOptions({
   queryKey: ["boards"],
@@ -13,3 +13,8 @@ export const boardQuery = (id: string) =>
     // The editor holds unsaved changes, so don't swap the board underneath it.
     staleTime: Number.POSITIVE_INFINITY,
   });
+
+export const gamesQuery = queryOptions({
+  queryKey: ["games"],
+  queryFn: () => listGames(),
+});
