@@ -21,7 +21,8 @@ export interface Team {
 export type Phase = "wager" | "question" | "answer";
 
 /** Closed until the host opens them, then taken by the first team to buzz. */
-export type Buzzers = "closed" | "open" | { readonly teamId: string };
+export type Buzzers =
+  "closed" | { readonly openedAt: number } | { readonly teamId: string };
 
 export interface OpenClue extends Cell {
   readonly phase: Phase;
@@ -127,8 +128,31 @@ export const isDailyDouble = (play: Play, cell: Cell) =>
   play.dailyDouble.row === cell.row;
 
 /** The team that buzzed first and is answering now. */
-export const buzzedTeam = (open: OpenClue) =>
-  typeof open.buzzers === "object" ? open.buzzers.teamId : null;
+export const buzzedTeam = (buzzers: Buzzers) =>
+  typeof buzzers === "object" && "teamId" in buzzers ? buzzers.teamId : null;
+
+/** When the buzzers opened, which also tells one opening from the next. */
+export const buzzersOpenedAt = (buzzers: Buzzers) =>
+  typeof buzzers === "object" && "openedAt" in buzzers
+    ? buzzers.openedAt
+    : null;
+
+/** The most network delay, in ms, that a buzz can get back. Also how long a buzz waits for others. */
+export const MAX_DELAY = 300;
+
+/**
+ * How long a team took to buzz, in ms. Each device times its own player from when
+ * it showed the open buzzers, so slow connections and wrong clocks don't matter.
+ * A device can lie, so it never gets back more than MAX_DELAY.
+ */
+export const buzzTime = (reaction: number, arrivedAfter: number) =>
+  Math.max(reaction, arrivedAfter - MAX_DELAY);
+
+/** Opens the buzzers from now, if an undo brought back a moment when they were open. */
+export const restartBuzzers = (play: Play, now: number): Play =>
+  play.open && buzzersOpenedAt(play.open.buzzers) !== null
+    ? { ...play, open: { ...play.open, buzzers: { openedAt: now } } }
+    : play;
 
 const canStillAnswer = (teams: readonly Team[], results: OpenClue["results"]) =>
   teams.some((team) => !results[team.id]);
@@ -137,7 +161,8 @@ const canStillAnswer = (teams: readonly Team[], results: OpenClue["results"]) =>
 export function applyBuzz(play: Play, teamId: string): Play | null {
   const { open } = play;
   if (
-    open?.buzzers !== "open" ||
+    !open ||
+    buzzersOpenedAt(open.buzzers) === null ||
     open.results[teamId] ||
     !play.teams.some((team) => team.id === teamId)
   ) {
@@ -161,6 +186,7 @@ export const applyCommand = Effect.fnUntraced(function* (
   play: Play,
   command: Command,
   random: () => number = Math.random,
+  now: () => number = Date.now,
 ): Effect.fn.Return<Play, InvalidMove> {
   const { open } = play;
   const findTeam = (teamId: string) => {
@@ -218,7 +244,7 @@ export const applyCommand = Effect.fnUntraced(function* (
       if (!canStillAnswer(play.teams, open.results)) {
         return yield* refuse("Every team has answered.");
       }
-      return { ...play, open: { ...open, buzzers: "open" } };
+      return { ...play, open: { ...open, buzzers: { openedAt: now() } } };
     }
     case "ShowAnswer": {
       if (open?.phase !== "question") {
@@ -250,7 +276,10 @@ export const applyCommand = Effect.fnUntraced(function* (
         [team.id]: command.right ? "right" : "wrong",
       };
       // A wrong answer lets the other teams buzz again.
-      const reopened = buzzedTeam(open) === team.id ? "open" : open.buzzers;
+      const reopened =
+        buzzedTeam(open.buzzers) === team.id
+          ? { openedAt: now() }
+          : open.buzzers;
       return {
         ...changeTeam(play, team.id, (team) => ({
           ...team,
@@ -301,8 +330,8 @@ export const applyCommand = Effect.fnUntraced(function* (
         ...play,
         teams: play.teams.filter(({ id }) => id !== team.id),
         open:
-          open && buzzedTeam(open) === team.id
-            ? { ...open, buzzers: "open" }
+          open && buzzedTeam(open.buzzers) === team.id
+            ? { ...open, buzzers: { openedAt: now() } }
             : open,
       };
     }
@@ -392,7 +421,15 @@ export const HostMessage = Schema.Union([
 export type HostMessage = typeof HostMessage.Type;
 
 /** The only thing a phone can do. Phones are anonymous, so each buzz says who it's for. */
-export const Buzz = Schema.TaggedStruct("Buzz", { teamId: Schema.String });
+export const Buzz = Schema.TaggedStruct("Buzz", {
+  teamId: Schema.String,
+  /** Which opening of the buzzers this answers. */
+  openedAt: Schema.Number,
+  /** Ms from when the device showed the open buzzers to the press. */
+  reaction: Schema.Number.check(
+    Schema.makeFilter((ms: number) => Number.isFinite(ms) && ms >= 0),
+  ),
+});
 export type Buzz = typeof Buzz.Type;
 
 /** Why the server closed a connection for good. */

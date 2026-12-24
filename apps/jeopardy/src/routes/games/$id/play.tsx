@@ -1,9 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Button } from "@zeth/ui/components/button";
 import { cn } from "@zeth/ui/lib/utils";
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { GameStatus, Reconnecting } from "../../../components/game-status";
-import type { ScreenView, Team } from "../../../lib/game";
+import {
+  buzzedTeam,
+  buzzersOpenedAt,
+  type ScreenView,
+  type Team,
+} from "../../../lib/game";
 import { useGame } from "../../../lib/game-connection";
 
 /** For players' phones. Anyone with the link can pick a team and buzz in. */
@@ -78,7 +83,9 @@ function Play() {
             view={view}
             team={team}
             live={status === "live"}
-            onBuzz={() => send({ _tag: "Buzz", teamId: team.id })}
+            onBuzz={(openedAt, reaction) =>
+              send({ _tag: "Buzz", teamId: team.id, openedAt, reaction })
+            }
           />
         </>
       ) : (
@@ -115,9 +122,11 @@ function buzzerState({ open, teams }: ScreenView, team: Team) {
   const result = open.results[team.id];
   if (result === "right") return { label: "You got it!" };
   if (result === "wrong") return { label: "Not this time" };
-  if (open.buzzers === "open") return { label: "Buzz!", ready: true };
-  if (typeof open.buzzers === "object") {
-    const { teamId } = open.buzzers;
+  if (buzzersOpenedAt(open.buzzers) !== null) {
+    return { label: "Buzz!", ready: true };
+  }
+  const teamId = buzzedTeam(open.buzzers);
+  if (teamId !== null) {
     if (teamId === team.id) return { label: "You're first!", mine: true };
     const other = teams.find(({ id }) => id === teamId);
     return { label: `${other?.name ?? "Another team"} buzzed first` };
@@ -125,6 +134,26 @@ function buzzerState({ open, teams }: ScreenView, team: Team) {
   if (open.dailyDouble) return { label: "Daily Double" };
   if (open.answer !== null) return { label: "Too late" };
   return { label: "Get ready" };
+}
+
+/** Space and enter buzz from anywhere on the page, unless another control has the focus. */
+function useBuzzKeys(onBuzz: () => void) {
+  const buzzer = useRef<HTMLButtonElement>(null);
+  const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
+    if (event.key !== " " && event.key !== "Enter") return;
+    const control =
+      event.target instanceof Element && event.target.closest("button, a");
+    if (control && control !== buzzer.current) return;
+    // Stops space from scrolling, and the key from clicking the buzzer as well.
+    event.preventDefault();
+    // Holding the key down doesn't count, so nobody can buzz before they're allowed to.
+    if (!event.repeat) onBuzz();
+  });
+  useEffect(() => {
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+  return buzzer;
 }
 
 function Buzzer({
@@ -136,30 +165,54 @@ function Buzzer({
   view: ScreenView;
   team: Team;
   live: boolean;
-  onBuzz: () => void;
+  onBuzz: (openedAt: number, reaction: number) => void;
 }) {
   const { label, ready = false, mine = false } = buzzerState(view, team);
   const { open } = view;
+  const openedAt = open ? buzzersOpenedAt(open.buzzers) : null;
+  // The time on this device's own clock when it showed the open buzzers.
+  const shownAt = useRef(0);
+  useEffect(() => {
+    if (openedAt !== null) shownAt.current = performance.now();
+  }, [openedAt]);
+  // The opening this device has buzzed for, while the game works out who was first.
+  const [sentFor, setSentFor] = useState<number | null>(null);
+  useEffect(() => {
+    // A buzz can get lost with the connection, so allow another one.
+    if (!live) setSentFor(null);
+  }, [live]);
+  const sent = ready && sentFor === openedAt;
+  const canBuzz = ready && live && !sent;
+  const buzz = () => {
+    if (!canBuzz || openedAt === null) return;
+    onBuzz(openedAt, performance.now() - shownAt.current);
+    setSentFor(openedAt);
+  };
+  const buzzer = useBuzzKeys(buzz);
   return (
     <>
       <button
+        ref={buzzer}
         type="button"
-        disabled={!ready || !live}
-        // Pressing is quicker than a full tap. A click still covers keyboards,
-        // and the game ignores the second buzz.
-        onPointerDown={onBuzz}
-        onClick={onBuzz}
+        // Not `disabled`, which can swallow the keys while the button has the focus.
+        aria-disabled={!canBuzz}
+        // Pressing is quicker than a full tap. A click still covers screen readers.
+        onPointerDown={buzz}
+        onClick={buzz}
         className={cn(
           "grid min-h-72 flex-1 touch-manipulation place-items-center rounded-xl border-4 p-6 text-center text-4xl font-extrabold wrap-anywhere outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/60",
-          ready
+          canBuzz
             ? "border-primary bg-primary text-6xl text-primary-foreground active:scale-98"
             : mine
               ? "border-ring bg-ring text-background"
               : "border-border bg-card text-muted-foreground",
         )}
       >
-        <span aria-live="polite">{label}</span>
+        <span aria-live="polite">{sent ? "Buzzed!" : label}</span>
       </button>
+      <p className="hidden text-center text-sm text-muted-foreground pointer-fine:block">
+        Press space or enter to buzz
+      </p>
       <div className="min-h-24 pb-4 text-center">
         {open && (
           <>

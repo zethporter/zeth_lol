@@ -5,7 +5,9 @@ import {
   applyBuzz,
   applyCommand,
   buzzedTeam,
+  buzzTime,
   type Command,
+  MAX_DELAY,
   newGame,
   type Play,
   screenView,
@@ -130,7 +132,7 @@ describe("buzzers", () => {
     expect(buzz("not a team")).toBe(false);
     expect(buzz(two)).toBe(true);
     expect(buzz(one)).toBe(false);
-    expect(buzzedTeam(play.open!)).toBe(two);
+    expect(buzzedTeam(play.open!.buzzers)).toBe(two);
   });
 
   test("reopen for the other teams after a wrong answer", async () => {
@@ -166,6 +168,15 @@ describe("buzzers", () => {
     expect(buzz(two)).toBe(true);
     await act({ _tag: "RemoveTeam", teamId: two });
     expect(buzz(one)).toBe(true);
+  });
+
+  test("count the player's own time, however slow the connection", () => {
+    expect(buzzTime(250, 500)).toBe(250);
+    expect(buzzTime(250, 260)).toBe(250);
+  });
+
+  test("don't trust a device that claims to be far quicker than its buzz", () => {
+    expect(buzzTime(0, 2000)).toBe(2000 - MAX_DELAY);
   });
 
   test("stay closed on a Daily Double", async () => {

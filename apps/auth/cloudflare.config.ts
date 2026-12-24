@@ -5,6 +5,7 @@ export default defineConfig(({ mode }) => {
   return {
     worker: {
       name: "zeth-auth",
+      domains: production ? ["auth.zeth.lol"] : [],
       compatibilityDate: "2026-12-01",
       compatibilityFlags: ["nodejs_compat"],
       entrypoint: "@tanstack/react-start/server-entry",
